@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Timer Lavoro/Riposo</title>
+<meta name="theme-color" content="#121417">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Timer L/R">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+  :root {
+    --bg:#121417; --card:#1E2228; --txt:#ECEFF1; --txt2:#9AA4AE;
+    --work:#2E7D32; --rest:#1565C0; --pause:#B26A00; --idle:#2A2F36; --stop:#C62828; --accent:#00897B;
+    --workL:#66BB6A; --restL:#64B5F6;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--txt);
+    font-family:-apple-system, system-ui, "Segoe UI", Roboto, sans-serif; overscroll-behavior:none; }
+  body { -webkit-user-select:none; user-select:none; -webkit-text-size-adjust:100%; }
+  .screen { position:fixed; inset:0; display:flex; flex-direction:column;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 12px); }
+  .hidden { display:none !important; }
+  .top { display:flex; align-items:center; gap:10px; }
+  .top h1 { flex:1; font-size:20px; margin:0; }
+  button { font:inherit; border:0; border-radius:14px; color:#fff; font-weight:700; cursor:pointer; }
+  button:active { filter:brightness(1.2); }
+  button:disabled { opacity:.4; }
+  .small { background:var(--accent); font-size:16px; height:44px; padding:0 16px; }
+  .params { display:flex; gap:8px; margin-top:12px; }
+  .params label { flex:1; display:flex; flex-direction:column; gap:4px; font-size:13px; font-weight:700; text-align:center; }
+  .params input { width:100%; height:52px; border:0; border-radius:10px; background:var(--card); color:var(--txt);
+    font-size:22px; text-align:center; font-family:inherit; -webkit-user-select:text; user-select:text; }
+  .params input:disabled { opacity:.5; }
+  .params input::placeholder { color:var(--txt2); }
+  #pannello { flex:1; margin-top:14px; border-radius:22px; background:var(--idle); display:flex; flex-direction:column;
+    align-items:center; justify-content:center; min-height:0; transition:background .2s; }
+  #fase { font-size:30px; font-weight:800; letter-spacing:.15em; }
+  #tempo { font-weight:800; line-height:1; font-variant-numeric:tabular-nums; }
+  #tempo.sec { font-size:min(44vw, 26vh); }
+  #tempo.min { font-size:min(28vw, 18vh); }
+  #ciclo { font-size:22px; opacity:.9; }
+  #sessione { text-align:center; color:var(--txt2); font-size:15px; padding:10px 0 6px; min-height:1.4em; }
+  .oggi { display:flex; background:var(--card); border-radius:12px; padding:10px 14px; }
+  .oggi div { flex:1; text-align:center; }
+  .oggi small { display:block; font-size:13px; font-weight:700; }
+  .oggi b { font-size:24px; font-variant-numeric:tabular-nums; }
+  .bt { display:flex; gap:10px; margin-top:12px; }
+  .bt button { height:68px; font-size:20px; }
+  #btnAvvio { flex:2; background:var(--work); }
+  #btnStop { flex:1; background:var(--stop); }
+  /* registro */
+  #lista { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; margin-top:6px; padding-bottom:10px; }
+  .hint { color:var(--txt2); font-size:13px; margin:8px 0; }
+  .giorno { padding:16px 4px 6px; }
+  .giorno b { font-size:17px; display:block; }
+  .giorno span { color:var(--txt2); font-size:14px; }
+  .sess { background:var(--card); border-radius:12px; padding:12px; margin:4px 0; }
+  .sess .t { font-size:16px; font-weight:700; }
+  .sess .tot { margin-top:4px; font-size:15px; font-weight:700; }
+  .sess .p { color:var(--txt2); font-size:13px; }
+  .sess .n { margin-top:6px; font-size:14px; white-space:pre-wrap; }
+  .vuoto { text-align:center; color:var(--txt2); margin-top:40px; }
+  .back { background:var(--card); font-size:16px; height:44px; padding:0 14px; }
+  /* finestre di dialogo */
+  #modal { position:fixed; inset:0; background:rgba(0,0,0,.6); display:flex; align-items:center; justify-content:center; padding:20px; z-index:10; }
+  .box { background:#262B33; border-radius:18px; padding:20px; width:100%; max-width:420px; }
+  .box h2 { margin:0 0 8px; font-size:19px; }
+  .box p { margin:0 0 12px; color:var(--txt2); white-space:pre-line; }
+  .box input, .box textarea { width:100%; margin:6px 0; padding:12px; border-radius:10px; border:0; background:var(--card);
+    color:var(--txt); font-size:17px; font-family:inherit; -webkit-user-select:text; user-select:text; }
+  .box textarea { min-height:80px; resize:vertical; }
+  .box .btns { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .box .btns button { flex:1; height:48px; font-size:16px; background:var(--idle); }
+  .box .btns button.primary { background:var(--accent); }
+  .box .btns button.danger { background:var(--stop); }
+  #nosleep { position:fixed; width:1px; height:1px; opacity:0; pointer-events:none; }
+</style>
+</head>
+<body>
+
+<!-- ======================= TIMER ======================= -->
+<div id="scrTimer" class="screen">
+  <div class="top">
+    <h1>Timer Lavoro / Riposo</h1>
+    <button class="small" id="btnRegistro">Registro</button>
+  </div>
+  <div class="params">
+    <label style="color:var(--workL)">Lavoro (s)<input id="edLavoro" inputmode="numeric" pattern="[0-9]*" placeholder="20" maxlength="4"></label>
+    <label style="color:var(--restL)">Riposo (s)<input id="edRiposo" inputmode="numeric" pattern="[0-9]*" placeholder="10" maxlength="4"></label>
+    <label style="color:var(--txt2)">Cicli (vuoto=∞)<input id="edCicli" inputmode="numeric" pattern="[0-9]*" placeholder="∞" maxlength="3"></label>
+  </div>
+  <div id="pannello">
+    <div id="fase">PRONTO</div>
+    <div id="tempo" class="sec">20</div>
+    <div id="ciclo"></div>
+  </div>
+  <div id="sessione"></div>
+  <div class="oggi">
+    <div><small style="color:var(--workL)">Lavorato oggi</small><b id="oggiL">0:00</b></div>
+    <div><small style="color:var(--restL)">Riposato oggi</small><b id="oggiR">0:00</b></div>
+  </div>
+  <div class="bt">
+    <button id="btnAvvio">Avvia</button>
+    <button id="btnStop" disabled>Stop</button>
+  </div>
+</div>
+
+<!-- ======================= REGISTRO ======================= -->
+<div id="scrLog" class="screen hidden">
+  <div class="top">
+    <button class="back" id="btnIndietro">‹ Timer</button>
+    <h1>Registro</h1>
+    <button class="small" id="btnCsv">Esporta CSV</button>
+  </div>
+  <div class="hint">Tocca una sessione per modificare attività e note, o per eliminarla.</div>
+  <div id="lista"></div>
+</div>
+
+<div id="modal" class="hidden"><div class="box" id="modalBox"></div></div>
+<video id="nosleep" src="nosleep.mp4" playsinline muted loop preload="auto"></video>
+
+<script src="app.js"></script>
+</body>
+</html>
